@@ -1,9 +1,9 @@
 #include "app.h"
 
+#include <stdlib.h>
 #include <SDL3/SDL.h>
 
 #include "alloc.h"
-#include "assert.h"
 #include "asset_locator.h"
 #include "mesh.h"
 #include "rndr.h"
@@ -11,13 +11,13 @@
 App* app_init()
 {
     App* app = xcalloc(1, sizeof(App));
-    
+
     app->window = window_init();
-    
+
     app->asset_locator = asset_locator_init();
-    
+
     app->rndr = rndr_init(app->asset_locator, app->window);
-    
+
     app->mesh = mesh_init(app->rndr);
 
     app->is_running = true;
@@ -53,6 +53,11 @@ void app_run(App* self)
             }
         }
 
+        if (window_is_zero_size(self->window)) {
+            SDL_Delay(16);
+            continue;
+        }
+
         rndr_draw_frame(self->rndr, self->mesh);
     }
 }
@@ -63,7 +68,7 @@ void app_fini(App* self)
     rndr_fini(self->rndr);
     asset_locator_fini(self->asset_locator);
     window_fini(self->window);
-    
+
     SDL_Quit();
     free(self);
 }

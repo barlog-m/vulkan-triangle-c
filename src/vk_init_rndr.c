@@ -7,7 +7,6 @@
 #include "alloc.h"
 #include "assert.h"
 #include "constants.h"
-#include "rndr.h"
 #include "utils.h"
 #include "vertex.h"
 #include "vk_debug.h"
@@ -257,10 +256,6 @@ void vk_find_depth_format(VkPhysicalDevice gpu, VkFormat* out_format)
     vk_find_supported_format(
         gpu, candidates, sizeof(candidates) / sizeof(candidates[0]), VK_IMAGE_TILING_OPTIMAL,
         VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT, out_format);
-
-    if (*out_format != VK_FORMAT_D32_SFLOAT) {
-        ASSERT(false && "VK_FORMAT_D32_SFLOAT not supported by this device");
-    }
 }
 
 void vk_depth_resources_init(

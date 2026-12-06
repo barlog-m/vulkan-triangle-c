@@ -1,19 +1,13 @@
-cmake_minimum_required(VERSION 4.2)
+cmake_minimum_required(VERSION 4.4)
 
 if(WIN32 AND NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
 endif()
 
-if(NOT DEFINED CMAKE_C_COMPILER)
-    set(CMAKE_C_COMPILER clang CACHE FILEPATH "" FORCE)
-endif()
-if(NOT DEFINED CMAKE_CXX_COMPILER)
-    set(CMAKE_CXX_COMPILER clang++ CACHE FILEPATH "" FORCE)
-endif()
+set(CMAKE_C_COMPILER clang)
+set(CMAKE_CXX_COMPILER clang++)
 
 project(vulkan-triangle-c LANGUAGES C CXX)
-
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -30,6 +24,8 @@ set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -O3 -march=native")
 
 find_package(Vulkan REQUIRED)
 
+set(SDL_SHARED OFF CACHE BOOL "Build shared SDL" FORCE)
+set(SDL_STATIC ON CACHE BOOL "Build static SDL" FORCE)
 add_subdirectory(vendor/sdl EXCLUDE_FROM_ALL)
 
 add_library(vulkan_memory_allocator INTERFACE)

@@ -13,7 +13,14 @@
 #include "vk_debug.h"
 
 static const char* VALIDATION_LAYERS[] = { "VK_LAYER_KHRONOS_validation" };
-static const char* DEVICE_EXTENSIONS[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_MESH_SHADER_EXTENSION_NAME };
+static const char* DEVICE_EXTENSIONS[] = {
+    VK_KHR_SWAPCHAIN_EXTENSION_NAME,
+    VK_EXT_MESH_SHADER_EXTENSION_NAME,
+    VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME,
+#ifdef __APPLE__
+    VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME,
+#endif
+};
 static constexpr size_t DEVICE_EXTENSIONS_SIZE = sizeof(DEVICE_EXTENSIONS) / sizeof(DEVICE_EXTENSIONS[0]);
 
 static bool vk_enable_validation_layers()
@@ -100,24 +107,24 @@ static void vk_create_instance(VkInstance* instance)
 
     uint32_t sdl_extension_count = 0;
     const char* const* sdl_extensions = SDL_Vulkan_GetInstanceExtensions(&sdl_extension_count);
+
+    // Reserve space for debug utils and Apple portability enumeration.
+    const char** all_extensions = xmalloc((sdl_extension_count + 2) * sizeof(const char*));
+    ASSERT(all_extensions);
+    memcpy(all_extensions, sdl_extensions, sdl_extension_count * sizeof(const char*));
+
     uint32_t total_extension_count = sdl_extension_count;
 
-#ifndef NDEBUG
-    const bool is_debug_utils_supported = vk_is_vulkan_debug_utils_supported();
-    if (is_debug_utils_supported) {
-        total_extension_count += 1;
-    }
+#ifdef __APPLE__
+    all_extensions[total_extension_count++] = VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME;
+    create_info.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
 #endif
-
-    const char** all_extensions = xmalloc(total_extension_count * sizeof(const char*));
-    ASSERT(all_extensions);
-
-    memcpy(all_extensions, sdl_extensions, sdl_extension_count * sizeof(const char*));
 
 #ifndef NDEBUG
     VkDebugUtilsMessengerCreateInfoEXT debug_messenger_create_info = {};
+    const bool is_debug_utils_supported = vk_is_vulkan_debug_utils_supported();
     if (is_debug_utils_supported) {
-        all_extensions[sdl_extension_count] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
+        all_extensions[total_extension_count++] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
         debug_messenger_create_info = vk_init_debug_messenger();
         validation_features.pNext = &debug_messenger_create_info;
     }
@@ -182,19 +189,15 @@ static bool vk_is_physical_device_suitable(VkPhysicalDevice gpu)
     vkGetPhysicalDeviceProperties2(gpu, &device_properties2);
     vkGetPhysicalDeviceFeatures2(gpu, &device_features2);
 
-    return device_properties2.properties.apiVersion >= VK_API_VERSION_1_4
-        && device_features2.features.geometryShader
-        && device_features2.features.samplerAnisotropy
-        && vulkan11_features.shaderDrawParameters
-        && vulkan12_features.bufferDeviceAddress
-        && vulkan12_features.drawIndirectCount
-        && vulkan13_features.synchronization2
-        && vulkan13_features.dynamicRendering
-        && vulkan14_features.hostImageCopy
-        && vulkan14_features.pushDescriptor
-        && unified_layouts_features.unifiedImageLayouts
-        && mesh_shader_features.taskShader
-        && mesh_shader_features.meshShader;
+    return device_properties2.properties.apiVersion >= VK_API_VERSION_1_4 && device_features2.features.geometryShader &&
+           device_features2.features.samplerAnisotropy && device_features2.features.pipelineStatisticsQuery &&
+           device_features2.features.inheritedQueries && device_features2.features.shaderClipDistance &&
+           vulkan11_features.shaderDrawParameters && vulkan12_features.bufferDeviceAddress &&
+           vulkan12_features.drawIndirectCount && vulkan12_features.timelineSemaphore &&
+           vulkan13_features.synchronization2 && vulkan13_features.dynamicRendering &&
+           vulkan14_features.hostImageCopy && vulkan14_features.pushDescriptor &&
+           unified_layouts_features.unifiedImageLayouts && mesh_shader_features.taskShader &&
+           mesh_shader_features.meshShader;
 }
 
 static uint8_t vk_physical_device_type_score(VkPhysicalDevice gpu)
@@ -269,7 +272,11 @@ static bool vk_is_physical_device_has_graphics_and_present_family(VkPhysicalDevi
     return false;
 }
 
-static void vk_pick_physical_device(VkInstance instance, VkSurfaceKHR surface, VkPhysicalDevice* gpu, VkSampleCountFlagBits* msaa_samples)
+static void vk_pick_physical_device(
+    VkInstance instance,
+    VkSurfaceKHR surface,
+    VkPhysicalDevice* gpu,
+    VkSampleCountFlagBits* msaa_samples)
 {
     uint32_t device_count = 0;
     vkEnumeratePhysicalDevices(instance, &device_count, nullptr);
@@ -282,8 +289,8 @@ static void vk_pick_physical_device(VkInstance instance, VkSurfaceKHR surface, V
     const size_t devices_count = sizeof(devices) / sizeof(devices[0]);
     uint8_t best_score = 0;
     for (size_t device_num = 0; device_num < devices_count; ++device_num) {
-        if (!vk_is_physical_device_suitable(devices[device_num])
-            || !vk_is_physical_device_has_graphics_and_present_family(devices[device_num], surface)) {
+        if (!vk_is_physical_device_suitable(devices[device_num]) ||
+            !vk_is_physical_device_has_graphics_and_present_family(devices[device_num], surface)) {
             continue;
         }
 
@@ -296,6 +303,15 @@ static void vk_pick_physical_device(VkInstance instance, VkSurfaceKHR surface, V
     }
 
     ASSERT(*gpu != VK_NULL_HANDLE);
+
+    VkPhysicalDeviceProperties selected_properties = {};
+    vkGetPhysicalDeviceProperties(*gpu, &selected_properties);
+    char selected_device_msg[256];
+    snprintf(
+        selected_device_msg, sizeof(selected_device_msg), "Selected physical device: %s (type %d)",
+        selected_properties.deviceName, selected_properties.deviceType);
+    LOG_INFO(selected_device_msg);
+
     *msaa_samples = vk_get_max_usable_sample_count(*gpu);
 }
 
@@ -411,15 +427,15 @@ static void vk_create_logical_device(
     }
 
     VkPhysicalDeviceMeshShaderFeaturesEXT mesh_shader_features = {
-        .sType      = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT,
-        .pNext      = nullptr,
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT,
+        .pNext = nullptr,
         .taskShader = VK_TRUE,
         .meshShader = VK_TRUE,
     };
 
     VkPhysicalDeviceUnifiedImageLayoutsFeaturesKHR unified_layouts_features = {
-        .sType               = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFIED_IMAGE_LAYOUTS_FEATURES_KHR,
-        .pNext               = &mesh_shader_features,
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFIED_IMAGE_LAYOUTS_FEATURES_KHR,
+        .pNext = &mesh_shader_features,
         .unifiedImageLayouts = VK_TRUE,
     };
 
@@ -458,6 +474,7 @@ static void vk_create_logical_device(
             .samplerAnisotropy = VK_TRUE,
             .pipelineStatisticsQuery = VK_TRUE,
             .inheritedQueries = VK_TRUE,
+            .shaderClipDistance = VK_TRUE,
         },
     };
 
@@ -495,7 +512,7 @@ void vk_device_init(Rndr* rndr)
     rndr->gpu = VK_NULL_HANDLE;
 
     vk_create_instance(&rndr->instance);
-    
+
     vk_surface_init(rndr);
 
     vk_pick_physical_device(rndr->instance, rndr->surface, &rndr->gpu, &rndr->msaa_samples);
@@ -521,4 +538,3 @@ void vk_allocator_init(Rndr* rndr)
     };
     ASSERT_VK(vmaCreateAllocator(&vma_create_info, &rndr->vma));
 }
-
