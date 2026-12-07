@@ -1,5 +1,7 @@
 #include "rndr.h"
 
+#include <stdlib.h>
+
 #include "SDL3/SDL_vulkan.h"
 
 #include "alloc.h"
@@ -98,6 +100,8 @@ void rndr_fini(Rndr* self)
 
     SDL_Vulkan_DestroySurface(self->instance, self->surface, nullptr);
     vkDestroyInstance(self->instance, nullptr);
+
+    free(self);
 }
 
 static void rndr_recreate_swap_chain(Rndr* self)

@@ -1,5 +1,7 @@
 #include "window.h"
 
+//#include <dlfcn.h>
+
 #include <SDL3/SDL.h>
 #include "SDL3/SDL_init.h"
 
@@ -10,6 +12,9 @@ Window* window_init()
 {
     ASSERT_SDL(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS));
 
+    // Diagnostic only: keep the NVIDIA ICD mapped for LSan symbolization.
+    // ASSERT(dlopen("libGLX_nvidia.so.0", RTLD_NOW | RTLD_LOCAL) != nullptr);
+
     constexpr Uint32 window_flags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE;
     SDL_Window* window = SDL_CreateWindow("Vulkan Triangle", 1920, 1080, window_flags);
 
@@ -19,7 +24,7 @@ Window* window_init()
     self->sdl_window = window;
 
     window_update_size(self);
-    
+
     return self;
 }
 

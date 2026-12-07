@@ -1,0 +1,25 @@
+# Third-party library leaks — not application bugs
+
+# fontconfig internal caches never freed on exit
+leak:FcPattern
+leak:FcValue
+leak:FcConfig
+leak:FcLang
+leak:FcFont
+
+# pango font map
+leak:pango
+
+# wayland
+leak:wl_proxy
+leak:proxy_create
+
+# dbus
+leak:libdbus
+
+# Vulkan loader / NVIDIA ICD initialization
+leak:loader_get_icd_interface_version
+
+# NVIDIA driver teardown
+leak:libnvidia-glcore
+
