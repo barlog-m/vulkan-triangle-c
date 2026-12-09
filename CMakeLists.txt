@@ -53,16 +53,16 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 
 target_compile_options(${PROJECT_NAME} PRIVATE
     -Wall -Wextra
-    $<$<CONFIG:Release>: -O3 -DNDEBUG -march=native>
-    # $<$<CONFIG:Debug>: -O0 -g -fsanitize=address -Wpadded>
-    $<$<CONFIG:Debug>: -O0 -g -fsanitize=address>
+    $<$<CONFIG:Release>:-O3> $<$<CONFIG:Release>:-DNDEBUG> $<$<CONFIG:Release>:-march=native>
+    #$<$<CONFIG:Debug>:-O0> $<$<CONFIG:Debug>:-g> $<$<CONFIG:Debug>:-fsanitize=undefined,alignment,address> $<$<CONFIG:Debug>:-Wpadded>
+    $<$<CONFIG:Debug>:-O0> $<$<CONFIG:Debug>:-g> $<$<CONFIG:Debug>:-fsanitize=undefined,alignment,address>
 )
 target_compile_definitions(${PROJECT_NAME} PRIVATE
     $<$<AND:$<PLATFORM_ID:Windows>,$<CXX_COMPILER_ID:Clang>,$<CONFIG:Debug>>:_ITERATOR_DEBUG_LEVEL=0>
 )
 target_link_options(${PROJECT_NAME} PRIVATE
     -fuse-ld=lld
-    $<$<CONFIG:Debug>: -fsanitize=address>
+    $<$<CONFIG:Debug>:-fsanitize=address>
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE SDL3::SDL3)

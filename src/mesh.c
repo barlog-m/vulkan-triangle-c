@@ -14,7 +14,7 @@ void mesh_fini(Mesh* mesh, const Rndr* rndr)
 
     vmaDestroyBuffer(rndr->vma, mesh->index_buffer, mesh->index_buffer_alloc);
     vmaDestroyBuffer(rndr->vma, mesh->vertex_buffer, mesh->vertex_buffer_alloc);
-    
+
     free(mesh);
 }
 
@@ -81,7 +81,7 @@ static void mesh_create_index_buffer(
 Mesh* mesh_init(const Rndr* rndr)
 {
     Mesh* mesh = xmalloc(sizeof(Mesh));
-    
+
     uint32_t indices[] = { 0, 1, 2, 2, 3, 0 };
     mesh->indices_count = sizeof(indices) / sizeof(indices[0]);
 
@@ -110,6 +110,6 @@ Mesh* mesh_init(const Rndr* rndr)
 
     mesh_create_vertex_buffer(
         mesh, rndr->vma, rndr->device, rndr->graphics_queue, rndr->command_pool, vertices, mesh->vertices_count);
-    
+
     return mesh;
 }

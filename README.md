@@ -27,3 +27,12 @@ Build:
 ```
 cmake -DCMAKE_BUILD_TYPE=Debug -B build && cmake --build build
 ```
+
+With just:
+
+```
+just update
+just build
+just run
+```
+
