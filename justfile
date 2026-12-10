@@ -7,7 +7,7 @@ update:
     cmake -DCMAKE_BUILD_TYPE=Debug -B {{build_dir}}
 
 build: update
-    cmake --build {{build_dir}}
+    cmake --build {{build_dir}} --parallel
 
 [env("LD_PRELOAD", malloc_debug)]
 [env("GLIBC_TUNABLES", "glibc.malloc.check=3")]
